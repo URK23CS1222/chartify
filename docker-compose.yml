@@ -1,0 +1,68 @@
+version: "3.8"
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: chatify-mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: chatifypassword2024
+      MONGO_INITDB_DATABASE: chatify
+    volumes:
+      - mongodbdata:/data/db
+    networks:
+      - chatify-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: chatify-backend
+    restart: always
+    ports:
+      - "5001:5001"
+    environment:
+      - MONGODB_URI=mongodb://admin:chatifypassword2024@mongodb:27017/chatify?authSource=admin
+      - JWT_SECRET=change_this_to_a_real_secret
+      - PORT=5001
+      - NODE_ENV=production
+      - FRONTEND_URL=http://localhost:3000
+      # Optional for email features:
+      - EMAIL_HOST=smtp.mailtrap.io
+      - EMAIL_PORT=2525
+      - EMAIL_USER=yourmailtrapuser
+      - EMAIL_PASS=yourmailtrappassword
+      - EMAIL_FROM=noreply@chatify.com
+    depends_on:
+      - mongodb
+    networks:
+      - chatify-network
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: chatify-frontend
+    restart: always
+    ports:
+      - "3000:80"
+    environment:
+      - VITE_API_URL=http://localhost:5001
+      - VITE_SOCKET_URL=http://localhost:5001
+    depends_on:
+      - backend
+    networks:
+      - chatify-network
+
+networks:
+  chatify-network:
+    driver: bridge
+
+volumes:
+  mongodbdata:
+    driver: local
